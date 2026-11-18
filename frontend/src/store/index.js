@@ -1,6 +1,6 @@
 import Vue from "vue"
 import Vuex from "vuex"
-import { get } from "@/utils"
+import { get, post } from "@/utils"
 import {
   createFolder,
   deleteFolder,
@@ -20,6 +20,9 @@ export default new Vuex.Store({
 
     events: [],
     folders: [],
+    activeCycles: [],
+    missionCounts: {},
+    cyclesLoading: false,
 
     featureFlagsLoaded: false,
 
@@ -56,6 +59,15 @@ export default new Vuex.Store({
     },
     setFolders(state, folders) {
       state.folders = folders
+    },
+    setActiveCycles(state, cycles) {
+      state.activeCycles = cycles
+    },
+    setMissionCounts(state, counts) {
+      state.missionCounts = counts
+    },
+    setCyclesLoading(state, loading) {
+      state.cyclesLoading = loading
     },
 
     setFeatureFlagsLoaded(state, loaded) {
@@ -225,6 +237,46 @@ export default new Vuex.Store({
     async refreshAuthUser({ commit }) {
       const authUser = await get("/user/profile")
       commit("setAuthUser", authUser)
+    },
+    async loadActiveCycles({ commit }) {
+      commit("setCyclesLoading", true)
+      try {
+        const result = await get("/browser/v1/cycles?active=true")
+        const cycles = result.cycles || []
+        commit("setActiveCycles", cycles)
+        const counts = {}
+        await Promise.all(
+          cycles.map(async (cycle) => {
+            try {
+              const missions = await get(
+                `/browser/v1/cycles/${cycle.externalId}/missions`
+              )
+              counts[cycle.externalId] = (
+                missions.missions || []
+              ).filter((mission) => mission.active).length
+            } catch (_) {
+              counts[cycle.externalId] = 0
+            }
+          })
+        )
+        commit("setMissionCounts", counts)
+      } finally {
+        commit("setCyclesLoading", false)
+      }
+    },
+    async createCycle({ dispatch }, payload) {
+      await post("/browser/v1/cycles", {
+        name: payload.name,
+        description: payload.description || null,
+        externalId: payload.externalId || undefined,
+        active: true,
+        duration: payload.duration ?? 1,
+        timezone: payload.timezone || "UTC",
+        timeIncrement: payload.timeIncrement || 30,
+        startOnMonday: payload.startOnMonday ?? false,
+        dates: payload.dates || [],
+      })
+      await dispatch("loadActiveCycles")
     },
   },
   modules: {},

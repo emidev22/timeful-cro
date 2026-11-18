@@ -1174,6 +1174,12 @@ func deleteEventResponse(c *gin.Context) {
 		logger.StdErr.Panicln(err)
 	}
 
+	var cycle models.Cycle
+	if err := db.CyclesCollection.FindOne(context.Background(), bson.M{"eventId": event.Id}).Decode(&cycle); err == nil {
+		discordID := ""
+		if u := db.GetUserById(payload.UserId); u != nil { discordID = u.DiscordId }
+		ws.broadcast("availability.deleted", map[string]interface{}{"cycleId": cycle.ExternalId, "discordId": discordID})
+	}
 	c.JSON(http.StatusOK, gin.H{})
 }
 

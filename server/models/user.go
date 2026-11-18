@@ -39,6 +39,11 @@ type User struct {
 	// recognize past supporters; never sent to the client.
 	StripeCustomerId *string `json:"-" bson:"stripeCustomerId,omitempty"`
 	PolarCustomerId  *string `json:"-" bson:"polarCustomerId,omitempty"`
+
+	// Discord identity (immutable canonical integration identity)
+	DiscordId      string                 `json:"discordId,omitempty" bson:"discordId,omitempty"`
+	CampaignRole   string                 `json:"campaignRole,omitempty" bson:"campaignRole,omitempty"`
+	Presentation    map[string]interface{} `json:"presentation,omitempty" bson:"presentation,omitempty"`
 }
 
 // HasPaid returns whether the user ever paid for Timeful

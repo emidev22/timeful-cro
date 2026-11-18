@@ -55,11 +55,41 @@
         </div>
       </div>
 
-      <div v-if="!loading || eventsNotEmpty" class="tw-flex tw-justify-center">
-        <div
-          class="animate-boba tw-size-48 tw-bg-contain tw-bg-no-repeat sm:tw-size-48"
-        ></div>
-      </div>
+      <v-fade-transition>
+        <v-card v-if="!loading || eventsNotEmpty" class="tw-mx-4 tw-rounded-lg tw-p-4" elevation="1">
+          <div class="tw-mb-3 tw-flex tw-items-center tw-justify-between">
+            <div class="tw-text-xl tw-font-medium tw-text-dark-green">Active cycles</div>
+            <v-btn small color="primary" :loading="creatingCycle" @click="showCreateCycle = true">Create cycle</v-btn>
+          </div>
+          <v-alert v-if="cycleError" dense type="error" class="tw-mb-3">{{ cycleError }}</v-alert>
+          <v-progress-linear v-if="loadingCycles" indeterminate color="primary" class="tw-mb-3" />
+          <div v-if="!loadingCycles && activeCycles.length" class="tw-grid tw-grid-cols-1 tw-gap-3 sm:tw-grid-cols-2 lg:tw-grid-cols-3">
+            <router-link v-for="cycle in activeCycles" :key="cycle._id" :to="`/cycles/${cycle.externalId}`" class="tw-rounded-lg tw-border tw-border-light-gray-stroke tw-p-4 tw-no-underline tw-text-black hover:tw-bg-light-gray">
+              <div class="tw-font-medium">{{ cycle.name }}</div>
+              <div class="tw-mt-1 tw-text-sm tw-text-dark-gray">{{ missionCounts[cycle.externalId] || 0 }} active missions</div>
+            </router-link>
+          </div>
+          <div v-else-if="!loadingCycles" class="tw-rounded-lg tw-bg-light-gray tw-p-6 tw-text-center tw-text-sm tw-text-dark-gray">
+            No active cycles.
+            <v-btn text small color="primary" @click="showCreateCycle = true">Create one</v-btn>
+          </div>
+        </v-card>
+      </v-fade-transition>
+
+      <v-dialog v-model="showCreateCycle" max-width="480">
+        <v-card class="tw-p-4">
+          <v-card-title>Create cycle</v-card-title>
+          <v-card-text>
+            <v-text-field v-model="cycleName" label="Cycle name" outlined dense :error-messages="cycleNameError" />
+            <v-textarea v-model="cycleDescription" label="Description (optional)" outlined dense rows="3" />
+          </v-card-text>
+          <v-card-actions>
+            <v-spacer />
+            <v-btn text :disabled="creatingCycle" @click="showCreateCycle = false">Cancel</v-btn>
+            <v-btn color="primary" :loading="creatingCycle" :disabled="!cycleName.trim()" @click="createCycle">Create</v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-dialog>
 
       <div class="tw-flex tw-flex-col tw-items-center tw-justify-between">
         <router-link
@@ -97,7 +127,7 @@ import TimefulImportDialog from "@/components/TimefulImportDialog.vue"
 import Dashboard from "@/components/home/Dashboard.vue"
 import { mapState, mapActions, mapMutations } from "vuex"
 import { eventTypes } from "@/constants"
-import { isPhone, get } from "@/utils"
+import { isPhone, get, post } from "@/utils"
 
 export default {
   name: "Home",
@@ -127,6 +157,12 @@ export default {
     loading: true,
     showW2MDialog: false,
     showImportDialog: false,
+    showCreateCycle: false,
+    creatingCycle: false,
+    cycleName: "",
+    cycleDescription: "",
+    cycleNameError: "",
+    cycleError: "",
   }),
 
   mounted() {
@@ -140,18 +176,21 @@ export default {
   },
 
   computed: {
-    ...mapState(["events", "authUser", "groupsEnabled"]),
+    ...mapState(["events", "authUser", "groupsEnabled", "activeCycles", "missionCounts", "cyclesLoading"]),
     eventsNotEmpty() {
       return this.events.length > 0
     },
     isPhone() {
       return isPhone(this.$vuetify)
     },
+    loadingCycles() {
+      return this.cyclesLoading || this.creatingCycle
+    },
   },
 
   methods: {
     ...mapMutations(["setAuthUser", "setNewDialogOptions"]),
-    ...mapActions(["getEvents", "createNew"]),
+    ...mapActions(["getEvents", "createNew", "createCycle"]),
     userRespondedToEvent(event) {
       return event.hasResponded ?? false
     },
@@ -167,6 +206,32 @@ export default {
       this.showImportDialog = true
       this.$posthog?.capture("import_timeful_event_clicked")
     },
+    createCycle() {
+      this.cycleError = ""
+      if (!this.cycleName.trim()) {
+        this.cycleNameError = "Cycle name is required."
+        return
+      }
+      this.creatingCycle = true
+      this.$store
+        .dispatch("createCycle", {
+          name: this.cycleName,
+          description: this.cycleDescription,
+        })
+        .then(() => {
+          this.showCreateCycle = false
+          this.cycleName = ""
+          this.cycleDescription = ""
+          this.$posthog?.capture("create_cycle_success")
+        })
+        .catch((error) => {
+          this.cycleError = error.message || "Failed to create cycle."
+          this.$posthog?.capture("create_cycle_failure", { error: this.cycleError })
+        })
+        .finally(() => {
+          this.creatingCycle = false
+        })
+    },
   },
 
   created() {
@@ -180,6 +245,9 @@ export default {
       .catch(() => {
         this.setAuthUser(null)
       })
+    this.$store.dispatch("loadActiveCycles").catch(() => {
+      this.cycleError = "Unable to load active cycles."
+    })
   },
 }
 </script>

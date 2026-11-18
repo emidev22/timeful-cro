@@ -22,6 +22,8 @@ var AttendeesCollection *mongo.Collection
 var FoldersCollection *mongo.Collection
 var FolderEventsCollection *mongo.Collection
 var OtpCodesCollection *mongo.Collection
+var CyclesCollection *mongo.Collection
+var MissionsCollection *mongo.Collection
 
 func Init() func() {
 	// Establish mongodb connection
@@ -49,6 +51,8 @@ func Init() func() {
 	FoldersCollection = Db.Collection("folders")
 	FolderEventsCollection = Db.Collection("folderEvents")
 	OtpCodesCollection = Db.Collection("otpCodes")
+	CyclesCollection = Db.Collection("cycles")
+	MissionsCollection = Db.Collection("missions")
 
 	// Create TTL index so expired OTP docs are auto-deleted
 	otpIndexModel := mongo.IndexModel{
@@ -56,6 +60,19 @@ func Init() func() {
 		Options: options.Index().SetExpireAfterSeconds(0),
 	}
 	OtpCodesCollection.Indexes().CreateOne(context.Background(), otpIndexModel)
+
+	UsersCollection.Indexes().CreateOne(context.Background(), mongo.IndexModel{
+		Keys: bson.M{"discordId": 1},
+		Options: options.Index().SetUnique(true).SetPartialFilterExpression(bson.M{"discordId": bson.M{"$type": "string", "$ne": ""}}),
+	})
+	CyclesCollection.Indexes().CreateOne(context.Background(), mongo.IndexModel{
+		Keys: bson.M{"externalId": 1},
+		Options: options.Index().SetUnique(true),
+	})
+	MissionsCollection.Indexes().CreateOne(context.Background(), mongo.IndexModel{
+		Keys: bson.M{"externalId": 1},
+		Options: options.Index().SetUnique(true),
+	})
 
 	// Return a function to close the connection
 	return func() {

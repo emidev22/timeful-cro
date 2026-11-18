@@ -129,6 +129,14 @@ func main() {
 
 	// Session
 	store := cookie.NewStore([]byte(os.Getenv("SESSION_SECRET")))
+	secure := strings.EqualFold(os.Getenv("NODE_ENV"), "production")
+	store.Options(sessions.Options{
+		Path:     "/",
+		HttpOnly: true,
+		Secure:   secure,
+		SameSite: http.SameSiteLaxMode,
+		MaxAge:   60 * 60 * 24 * 30,
+	})
 	router.Use(sessions.Sessions("session", store))
 
 	// Init routes
@@ -140,6 +148,9 @@ func main() {
 	routes.InitAnalytics(apiRouter)
 	routes.InitFolders(apiRouter)
 	slackbot.InitSlackbot(apiRouter)
+	routes.InitIntegration(apiRouter)
+	routes.InitIntegrationWebSocket(apiRouter)
+	routes.InitBrowser(apiRouter)
 
 	frontendDist := os.Getenv("FRONTEND_DIST")
 	if frontendDist == "" {

@@ -4,9 +4,11 @@ package routes
 import (
 	"context"
 	"crypto/rand"
+	"encoding/json"
 	"fmt"
 	"math/big"
 	"net/http"
+	neturl "net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -33,14 +35,21 @@ import (
 func InitAuth(router *gin.RouterGroup) {
 	authRouter := router.Group("/auth")
 
-	authRouter.POST("/sign-in", signIn)
-	authRouter.POST("/sign-in-mobile", signInMobile)
+	authRouter.GET("/discord/start", discordStart)
+	authRouter.GET("/discord/callback", discordCallback)
 	authRouter.POST("/sign-out", signOut)
 	authRouter.GET("/status", middleware.AuthRequired(), getStatus)
 
-	authRouter.POST("/otp/check-email", checkEmail)
-	authRouter.POST("/otp/send", sendOtp)
-	authRouter.POST("/otp/verify", verifyOtp)
+	// Legacy methods are intentionally disabled for this deployment.
+	legacy := []string{"/sign-in", "/sign-in-mobile", "/otp/check-email", "/otp/send", "/otp/verify"}
+	for _, path := range legacy {
+		authRouter.POST(path, legacyAuthDisabled)
+	}
+	authRouter.GET("/sign-in", legacyAuthDisabled)
+}
+
+func legacyAuthDisabled(c *gin.Context) {
+	c.JSON(http.StatusNotFound, gin.H{"error": "discord-auth-required"})
 }
 
 // @Summary Signs user in
@@ -488,4 +497,165 @@ func verifyOtp(c *gin.Context) {
 
 	user := db.GetUserById(userId.Hex())
 	c.JSON(http.StatusOK, user)
+}
+
+// Discord OAuth2 authorization-code flow.
+func discordStart(c *gin.Context) {
+	if os.Getenv("DISCORD_CLIENT_ID") == "" || os.Getenv("DISCORD_CLIENT_SECRET") == "" {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "discord-not-configured"})
+		return
+	}
+	stateBytes := make([]byte, 32)
+	if _, err := rand.Read(stateBytes); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "state-generation-failed"})
+		return
+	}
+	state := fmt.Sprintf("%x", stateBytes)
+	session := sessions.Default(c)
+	session.Set("discordOAuthState", state)
+	if err := session.Save(); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "session-save-failed"})
+		return
+	}
+	callback := os.Getenv("DISCORD_CALLBACK_URL")
+	params := "client_id=" + neturl.QueryEscape(os.Getenv("DISCORD_CLIENT_ID")) +
+		"&redirect_uri=" + neturl.QueryEscape(callback) +
+		"&response_type=code&scope=" + neturl.QueryEscape("identify") +
+		"&state=" + neturl.QueryEscape(state)
+	c.Redirect(http.StatusTemporaryRedirect, "https://discord.com/api/oauth2/authorize?"+params)
+}
+
+func discordCallback(c *gin.Context) {
+	if c.Query("error") != "" {
+		redirectDiscordError(c, "discord-authorization-denied")
+		return
+	}
+	state := c.Query("state")
+	code := c.Query("code")
+	session := sessions.Default(c)
+	expected, _ := session.Get("discordOAuthState").(string)
+	if state == "" || expected == "" || state != expected {
+		redirectDiscordError(c, "invalid-oauth-state")
+		return
+	}
+	session.Delete("discordOAuthState")
+	if code == "" {
+		redirectDiscordError(c, "missing-oauth-code")
+		return
+	}
+
+	form := neturl.Values{
+		"client_id":     {os.Getenv("DISCORD_CLIENT_ID")},
+		"client_secret": {os.Getenv("DISCORD_CLIENT_SECRET")},
+		"grant_type":    {"authorization_code"},
+		"code":          {code},
+		"redirect_uri":  {os.Getenv("DISCORD_CALLBACK_URL")},
+	}
+	resp, err := http.PostForm("https://discord.com/api/oauth2/token", form)
+	if err != nil {
+		redirectDiscordError(c, "discord-token-request-failed")
+		return
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		redirectDiscordError(c, "discord-token-request-failed")
+		return
+	}
+	var token struct {
+		AccessToken string `json:"access_token"`
+		TokenType   string `json:"token_type"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&token); err != nil || token.AccessToken == "" {
+		redirectDiscordError(c, "discord-token-request-failed")
+		return
+	}
+
+	req, _ := http.NewRequest(http.MethodGet, "https://discord.com/api/users/@me", nil)
+	req.Header.Set("Authorization", token.TokenType+" "+token.AccessToken)
+	identityResp, err := http.DefaultClient.Do(req)
+	if err != nil || identityResp.StatusCode != http.StatusOK {
+		if identityResp != nil {
+			identityResp.Body.Close()
+		}
+		redirectDiscordError(c, "discord-user-request-failed")
+		return
+	}
+	defer identityResp.Body.Close()
+	var identity struct {
+		ID         string `json:"id"`
+		Username   string `json:"username"`
+		GlobalName string `json:"global_name"`
+		Avatar      string `json:"avatar"`
+	}
+	if err := json.NewDecoder(identityResp.Body).Decode(&identity); err != nil || identity.ID == "" {
+		redirectDiscordError(c, "discord-user-request-failed")
+		return
+	}
+
+	user := db.GetUserByDiscordId(identity.ID)
+	if user == nil {
+		name := identity.GlobalName
+		if name == "" {
+			name = identity.Username
+		}
+		parts := strings.Fields(name)
+		first, last := name, ""
+		if len(parts) > 1 {
+			first, last = parts[0], strings.Join(parts[1:], " ")
+		}
+		newUser := models.User{DiscordId: identity.ID, FirstName: first, LastName: last}
+		if identity.Avatar != "" {
+			newUser.Picture = "https://cdn.discordapp.com/avatars/" + identity.ID + "/" + identity.Avatar + ".png"
+		}
+		res, err := db.UsersCollection.InsertOne(context.Background(), newUser)
+		if err != nil {
+			if mongo.IsDuplicateKeyError(err) {
+				user = db.GetUserByDiscordId(identity.ID)
+			} else {
+				redirectDiscordError(c, "account-create-failed")
+				return
+			}
+		} else {
+			newUser.Id = res.InsertedID.(primitive.ObjectID)
+			user = &newUser
+		}
+	} else {
+		set := bson.M{}
+		if identity.GlobalName != "" || identity.Username != "" {
+			name := identity.GlobalName
+			if name == "" {
+				name = identity.Username
+			}
+			parts := strings.Fields(name)
+			set["firstName"] = parts[0]
+			if len(parts) > 1 {
+				set["lastName"] = strings.Join(parts[1:], " ")
+			}
+		}
+		if identity.Avatar != "" {
+			set["picture"] = "https://cdn.discordapp.com/avatars/" + identity.ID + "/" + identity.Avatar + ".png"
+		}
+		if len(set) > 0 {
+			_, _ = db.UsersCollection.UpdateByID(context.Background(), user.Id, bson.M{"$set": set})
+		}
+	}
+
+	session.Set("userId", user.Id.Hex())
+	if err := session.Save(); err != nil {
+		redirectDiscordError(c, "session-save-failed")
+		return
+	}
+	appURL := os.Getenv("APP_URL")
+	if appURL == "" {
+		appURL = "/"
+	}
+	c.Redirect(http.StatusTemporaryRedirect, strings.TrimRight(appURL, "/")+"/home")
+}
+
+func redirectDiscordError(c *gin.Context, code string) {
+	appURL := os.Getenv("APP_URL")
+	if appURL == "" {
+		appURL = ""
+	}
+	c.Redirect(http.StatusTemporaryRedirect, strings.TrimRight(appURL, "/")+"/sign-in?error="+neturl.QueryEscape(code))
 }

@@ -61,3 +61,18 @@ func GetUserByEmail(email string) *models.User {
 
 	return &user
 }
+
+func GetUserByDiscordId(discordId string) *models.User {
+	if strings.TrimSpace(discordId) == "" {
+		return nil
+	}
+	result := UsersCollection.FindOne(context.Background(), bson.M{"discordId": discordId})
+	if result.Err() == mongo.ErrNoDocuments {
+		return nil
+	}
+	var user models.User
+	if err := result.Decode(&user); err != nil {
+		return nil
+	}
+	return &user
+}
