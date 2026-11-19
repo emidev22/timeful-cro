@@ -1781,10 +1781,6 @@ export default {
         if ((this.fromSignIn || this.editingMode) && !this.isGroup) {
           this.scheduleOverlapComponent.startEditing()
         }
-
-        if (this.isGroup && !this.userHasResponded) {
-          this.invitationDialog = true
-        }
       }
     },
     weekOffset() {

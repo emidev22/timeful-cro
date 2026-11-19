@@ -80,13 +80,17 @@
         <v-card class="tw-p-4">
           <v-card-title>Create cycle</v-card-title>
           <v-card-text>
-            <v-text-field v-model="cycleName" label="Cycle name" outlined dense :error-messages="cycleNameError" />
+            <v-text-field v-model="cycleName" label="Cycle name" outlined dense :error-messages="cycleNameError" @input="cycleNameError = ''" />
             <v-textarea v-model="cycleDescription" label="Description (optional)" outlined dense rows="3" />
+            <TimezoneSelector v-model="cycleTimezone" label="Timezone" outlined dense class="tw-mt-4" />
+            <div class="tw-mt-4 tw-mb-2 tw-text-xs tw-text-dark-gray">Drag to select multiple dates</div>
+            <DatePicker v-model="cycleDates" />
+            <v-alert v-if="cycleError" dense type="error" class="tw-mt-3">{{ cycleError }}</v-alert>
           </v-card-text>
           <v-card-actions>
             <v-spacer />
-            <v-btn text :disabled="creatingCycle" @click="showCreateCycle = false">Cancel</v-btn>
-            <v-btn color="primary" :loading="creatingCycle" :disabled="!cycleName.trim()" @click="createCycle">Create</v-btn>
+            <v-btn text :disabled="creatingCycle" @click="closeCreateCycle">Cancel</v-btn>
+            <v-btn color="primary" :loading="creatingCycle" :disabled="!cycleName.trim() || cycleDates.length === 0" @click="createCycle">Create</v-btn>
           </v-card-actions>
         </v-card>
       </v-dialog>
@@ -125,9 +129,17 @@ import CreateSpeedDial from "@/components/CreateSpeedDial.vue"
 import When2meetImportDialog from "@/components/When2meetImportDialog.vue"
 import TimefulImportDialog from "@/components/TimefulImportDialog.vue"
 import Dashboard from "@/components/home/Dashboard.vue"
+import DatePicker from "@/components/DatePicker.vue"
+import TimezoneSelector from "@/components/schedule_overlap/TimezoneSelector.vue"
 import { mapState, mapActions, mapMutations } from "vuex"
 import { eventTypes } from "@/constants"
 import { isPhone, get, post } from "@/utils"
+import dayjs from "dayjs"
+import utc from "dayjs/plugin/utc"
+import timezone from "dayjs/plugin/timezone"
+
+dayjs.extend(utc)
+dayjs.extend(timezone)
 
 export default {
   name: "Home",
@@ -143,6 +155,8 @@ export default {
     When2meetImportDialog,
     TimefulImportDialog,
     Dashboard,
+    DatePicker,
+    TimezoneSelector,
   },
 
   props: {
@@ -163,6 +177,18 @@ export default {
     cycleDescription: "",
     cycleNameError: "",
     cycleError: "",
+    cycleDates: [],
+    cycleTimezone: (() => {
+      try {
+        return JSON.parse(localStorage.getItem("timezone")) || {
+          value: "UTC",
+          label: "UTC",
+          gmtString: "(GMT+0:00)",
+        }
+      } catch (_) {
+        return { value: "UTC", label: "UTC", gmtString: "(GMT+0:00)" }
+      }
+    })(),
   }),
 
   mounted() {
@@ -208,20 +234,36 @@ export default {
     },
     createCycle() {
       this.cycleError = ""
+      this.cycleNameError = ""
       if (!this.cycleName.trim()) {
         this.cycleNameError = "Cycle name is required."
         return
       }
+      if (this.cycleDates.length === 0) {
+        this.cycleError = "Select at least one date for the cycle."
+        return
+      }
+      const timezoneValue = this.cycleTimezone?.value || "UTC"
+      const dates = this.cycleDates
+        .slice()
+        .sort()
+        .map((date) => dayjs.tz(`${date} 07:00`, timezoneValue).toISOString())
       this.creatingCycle = true
       this.$store
         .dispatch("createCycle", {
           name: this.cycleName,
           description: this.cycleDescription,
+          dates,
+          duration: 5,
+          timezone: timezoneValue,
         })
         .then(() => {
           this.showCreateCycle = false
           this.cycleName = ""
           this.cycleDescription = ""
+          this.cycleDates = []
+          this.cycleError = ""
+          this.cycleNameError = ""
           this.$posthog?.capture("create_cycle_success")
         })
         .catch((error) => {
@@ -231,6 +273,15 @@ export default {
         .finally(() => {
           this.creatingCycle = false
         })
+    },
+    closeCreateCycle() {
+      if (this.creatingCycle) return
+      this.showCreateCycle = false
+      this.cycleName = ""
+      this.cycleDescription = ""
+      this.cycleDates = []
+      this.cycleError = ""
+      this.cycleNameError = ""
     },
   },
 
