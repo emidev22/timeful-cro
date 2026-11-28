@@ -274,12 +274,76 @@ func patchIntegrationCycle(c *gin.Context) {
 }
 
 func createIntegrationMission(c *gin.Context) {
-	cycle, err := findCycle(c.Param("cycleId")); if err != nil || cycle == nil { c.JSON(http.StatusNotFound, gin.H{"error": "cycle-not-found"}); return }
-	var payload struct { ExternalId string `json:"externalId" binding:"required"`; Name string `json:"name" binding:"required"`; Description *string `json:"description"`; ParticipantDiscordIDs []string `json:"participantDiscordIds"`; AssignedGMDiscordID *string `json:"assignedGmDiscordId"`; Active *bool `json:"active"`; Metadata map[string]interface{} `json:"metadata"` }
-	if err := c.ShouldBindJSON(&payload); err != nil { c.JSON(http.StatusBadRequest, gin.H{"error": "invalid-request"}); return }
-	active := true; if payload.Active != nil { active = *payload.Active }
-	mission := models.Mission{Id: primitive.NewObjectID(), ExternalId: payload.ExternalId, CycleId: cycle.Id, CycleExternalId: cycle.ExternalId, Name: payload.Name, Description: payload.Description, ParticipantDiscordIDs: payload.ParticipantDiscordIDs, AssignedGMDiscordID: payload.AssignedGMDiscordID, Active: active, Metadata: payload.Metadata}
-	if _, err := db.MissionsCollection.InsertOne(context.Background(), mission); err != nil { c.JSON(http.StatusInternalServerError, gin.H{"error": "create-failed"}); return }
+	handleIntegrationMissionCreation(c, findCycle, func(ctx context.Context, mission models.Mission) error {
+		_, err := db.MissionsCollection.InsertOne(ctx, mission)
+		return err
+	}, func(ctx context.Context, externalID string) (models.Mission, error) {
+		var mission models.Mission
+		err := db.MissionsCollection.FindOne(ctx, bson.M{"externalId": externalID}).Decode(&mission)
+		return mission, err
+	})
+}
+
+func handleIntegrationMissionCreation(
+	c *gin.Context,
+	lookupCycle func(string) (*models.Cycle, error),
+	insertMission func(context.Context, models.Mission) error,
+	lookupByExternalID func(context.Context, string) (models.Mission, error),
+) {
+	cycle, err := lookupCycle(c.Param("cycleId"))
+	if err != nil || cycle == nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "cycle-not-found"})
+		return
+	}
+
+	var payload struct {
+		ExternalID            string                 `json:"externalId" binding:"required"`
+		Name                  string                 `json:"name" binding:"required"`
+		Description           *string                `json:"description"`
+		ParticipantDiscordIDs []string               `json:"participantDiscordIds"`
+		AssignedGMDiscordID   *string                `json:"assignedGmDiscordId"`
+		Active                *bool                  `json:"active"`
+		Metadata              map[string]interface{} `json:"metadata"`
+	}
+	if err := c.ShouldBindJSON(&payload); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid-request"})
+		return
+	}
+
+	active := payload.Active == nil || *payload.Active
+	mission := models.Mission{
+		Id:                    primitive.NewObjectID(),
+		ExternalId:            payload.ExternalID,
+		CycleId:               cycle.Id,
+		CycleExternalId:       cycle.ExternalId,
+		Name:                  payload.Name,
+		Description:           payload.Description,
+		ParticipantDiscordIDs: payload.ParticipantDiscordIDs,
+		AssignedGMDiscordID:   payload.AssignedGMDiscordID,
+		Active:                active,
+		Metadata:              payload.Metadata,
+	}
+	ctx := c.Request.Context()
+	err = insertMission(ctx, mission)
+	if mongo.IsDuplicateKeyError(err) {
+		// Reconcile against the exact external ID after another request has inserted it.
+		existing, lookupErr := lookupByExternalID(ctx, mission.ExternalId)
+		if lookupErr != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "lookup-failed"})
+			return
+		}
+		if existing.CycleId != cycle.Id {
+			c.JSON(http.StatusConflict, gin.H{"error": "mission-external-id-in-use"})
+			return
+		}
+		c.JSON(http.StatusOK, existing)
+		return
+	}
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "create-failed"})
+		return
+	}
+
 	ws.broadcast("mission.created", map[string]interface{}{"cycleId": cycle.ExternalId, "missionId": mission.ExternalId})
 	c.JSON(http.StatusCreated, mission)
 }

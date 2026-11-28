@@ -64,7 +64,7 @@ POST /api/integrations/v1/cycles/cycle-2026-11/availability/query
 
 The availability response is keyed by Discord ID and contains the normal Timeful `availability`, `ifNeeded`, and `manualAvailability` fields.
 
-Stable external IDs are idempotency keys. Repeating cycle or mission creation updates do not create duplicate objects.
+Use stable external IDs when creating cycles and missions. Repeating a mission POST in the same cycle returns the existing mission with HTTP 200 and preserves its current fields. A new mission returns HTTP 201. Reusing the external ID in another cycle returns HTTP 409. Use PATCH or the participant endpoint to update an existing mission.
 
 ## WebSocket
 
