@@ -411,6 +411,7 @@ import {
   convertUTCSlotsToLocalISO,
   validateDOWPayload,
   timezoneObservesDST,
+  participantName,
 } from "@/utils"
 import { isBetween } from "@/utils/general_utils"
 import { validateEmail } from "@/utils"
@@ -1591,15 +1592,8 @@ export default {
           } else {
             // For logged-in users, get from this.event.responses (populated by getEvent endpoint)
             const eventResponse = this.event.responses?.[userId]
-            if (eventResponse?.user) {
-              const user = eventResponse.user
-              name = `${user.firstName || ""} ${user.lastName || ""}`.trim()
-              email = user.email || ""
-            } else {
-              // Fallback: use userId if user info not available
-              name = userId
-              email = ""
-            }
+            name = participantName(eventResponse?.user)
+            email = eventResponse?.user?.email || ""
           }
 
           // Convert UTC to requested timezone. For DOW events, if timezone observes DST, subtract 1 hour

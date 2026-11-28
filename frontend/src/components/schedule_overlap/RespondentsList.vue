@@ -167,9 +167,7 @@
                   :class="respondentClass(user._id)"
                 >
                   {{
-                    user.firstName +
-                    " " +
-                    user.lastName +
+                    participantName(user) +
                     (respondentIfNeeded(user._id) ? "*" : "")
                   }}
                 </div>
@@ -425,7 +423,7 @@
 </style>
 
 <script>
-import { _delete, getLocale, isPhone } from "@/utils"
+import { _delete, getLocale, isPhone, participantName } from "@/utils"
 import UserAvatarContent from "../UserAvatarContent.vue"
 import { mapState, mapActions } from "vuex"
 import EventOptions from "./EventOptions.vue"
@@ -580,8 +578,8 @@ export default {
           return 1
         }
 
-        // Otherwise, sort by first name
-        return (a.firstName || "").localeCompare(b.firstName || "")
+        // Otherwise, sort by the displayed name
+        return participantName(a).localeCompare(participantName(b))
       })
       return orderedRespondents
     },
@@ -591,6 +589,7 @@ export default {
   },
 
   methods: {
+    participantName,
     ...mapActions(["showError", "showInfo"]),
     /** Emit clickRespondent event */
     clickRespondent(e, userId) {

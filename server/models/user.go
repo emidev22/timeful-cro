@@ -41,8 +41,9 @@ type User struct {
 	PolarCustomerId  *string `json:"-" bson:"polarCustomerId,omitempty"`
 
 	// Discord identity (immutable canonical integration identity)
-	DiscordId      string                 `json:"discordId,omitempty" bson:"discordId,omitempty"`
-	CampaignRole   string                 `json:"campaignRole,omitempty" bson:"campaignRole,omitempty"`
+	DiscordId       string                 `json:"discordId,omitempty" bson:"discordId,omitempty"`
+	DiscordUsername string                 `json:"discordUsername,omitempty" bson:"discordUsername,omitempty"`
+	CampaignRole    string                 `json:"campaignRole,omitempty" bson:"campaignRole,omitempty"`
 	Presentation    map[string]interface{} `json:"presentation,omitempty" bson:"presentation,omitempty"`
 }
 

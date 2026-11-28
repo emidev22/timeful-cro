@@ -603,7 +603,7 @@ func discordCallback(c *gin.Context) {
 		if len(parts) > 1 {
 			first, last = parts[0], strings.Join(parts[1:], " ")
 		}
-		newUser := models.User{DiscordId: identity.ID, FirstName: first, LastName: last}
+		newUser := models.User{DiscordId: identity.ID, DiscordUsername: identity.Username, FirstName: first, LastName: last}
 		if identity.Avatar != "" {
 			newUser.Picture = "https://cdn.discordapp.com/avatars/" + identity.ID + "/" + identity.Avatar + ".png"
 		}
@@ -621,6 +621,9 @@ func discordCallback(c *gin.Context) {
 		}
 	} else {
 		set := bson.M{}
+		if identity.Username != "" {
+			set["discordUsername"] = identity.Username
+		}
 		if identity.GlobalName != "" || identity.Username != "" {
 			name := identity.GlobalName
 			if name == "" {

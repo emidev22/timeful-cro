@@ -277,3 +277,10 @@ function weekStartLocale(locale) {
   )
   return weekStart(parts[4], parts[1])
 }
+
+export function participantName(user) {
+  const profileName = `${user?.firstName || ""} ${user?.lastName || ""}`.trim()
+  if (user?.discordUsername) return user.discordUsername
+  if (profileName && profileName !== user.discordId) return profileName
+  return "Unknown participant"
+}

@@ -151,5 +151,20 @@ func getBrowserMission(c *gin.Context) {
 	mission, err := findMission(c.Param("missionId")); if err != nil || mission == nil { c.JSON(http.StatusNotFound, gin.H{"error": "mission-not-found"}); return }
 	cycle, err := findCycle(mission.CycleExternalId); if err != nil || cycle == nil { c.JSON(http.StatusNotFound, gin.H{"error": "cycle-not-found"}); return }
 	if !canViewMission(cycle, mission, user) { c.JSON(http.StatusForbidden, gin.H{"error": "mission-access-denied"}); return }
-	c.JSON(http.StatusOK, mission)
+	response := struct {
+		*models.Mission
+		AssignedGMName string `json:"assignedGmName,omitempty"`
+	}{Mission: mission}
+	if mission.AssignedGMDiscordID != nil && *mission.AssignedGMDiscordID != "" {
+		if gm := db.GetUserByDiscordId(*mission.AssignedGMDiscordID); gm != nil {
+			response.AssignedGMName = gm.DiscordUsername
+			if response.AssignedGMName == "" {
+				response.AssignedGMName = strings.TrimSpace(gm.FirstName + " " + gm.LastName)
+				if response.AssignedGMName == gm.DiscordId {
+					response.AssignedGMName = ""
+				}
+			}
+		}
+	}
+	c.JSON(http.StatusOK, response)
 }
