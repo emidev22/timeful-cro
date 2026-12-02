@@ -1,3 +1,23 @@
+# Cyclotron
+
+Cyclotron is the Timeful fork used by the [TIC project hub](https://github.com/emidev22/toremical)
+for cycle availability and mission scheduling.
+
+## Status
+
+The fork supports Discord-linked availability, a shared schedule per cycle,
+and roster-filtered mission views. Kevin owns campaign participation rules,
+and the assigned GM confirms the session time.
+
+## Local development and deployment
+
+Use [compose.yaml](compose.yaml) and [.env.example](.env.example) to run the
+service with MongoDB. See the [deployment guide](DEPLOYMENT.md) for setup and
+the [Kevin integration guide](KEVIN_INTEGRATION.md) for Discord OAuth,
+integration credentials, and the REST API.
+
+## Upstream Timeful
+
 <div align="center">
   
 <img src="./.github/assets/images/logo.svg" width="200px" alt="Timeful logo" />
