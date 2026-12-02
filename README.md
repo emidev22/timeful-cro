@@ -16,6 +16,14 @@ service with MongoDB. See the [deployment guide](DEPLOYMENT.md) for setup and
 the [Kevin integration guide](KEVIN_INTEGRATION.md) for Discord OAuth,
 integration credentials, and the REST API.
 
+## License and attribution
+
+Cyclotron is based on [Timeful](https://github.com/schej-it/timeful.app) and
+retains its [GNU Affero General Public License v3](LICENSE). The TIC fork adds
+Discord identity, shared cycle availability, roster-filtered mission views,
+and an integration API for Kevin. The Cyclotron rebrand was added in December
+2026.
+
 ## Upstream Timeful
 
 <div align="center">

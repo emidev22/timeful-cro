@@ -32,9 +32,9 @@ import (
 	_ "schej.it/server/docs"
 )
 
-// @title Schej.it API
+// @title Cyclotron API
 // @version 1.0
-// @description This is the API for Schej.it!
+// @description Scheduling and campaign availability API.
 
 // @host localhost:3002/api
 
@@ -244,13 +244,9 @@ func noRouteHandler() gin.HandlerFunc {
 			event := db.GetEventByEitherId(eventId)
 
 			if event != nil {
-				title := fmt.Sprintf("%s - Timeful", event.Name)
+				title := fmt.Sprintf("%s - Cyclotron", event.Name)
 				params["title"] = title
 				params["ogTitle"] = title
-
-				if len(utils.Coalesce(event.When2meetHref)) > 0 {
-					params["ogImage"] = "/img/when2meetOgImage2.png"
-				}
 			}
 		}
 

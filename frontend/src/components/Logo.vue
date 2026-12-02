@@ -1,58 +1,20 @@
 <template>
-  <v-img
-    :alt="alt"
-    class="shrink tw-cursor-pointer"
-    contain
-    :src="src"
-    transition="fade-transition"
-    :width="width"
-  />
+  <span
+    class="tw-inline-flex tw-items-center tw-gap-2 tw-whitespace-nowrap tw-text-lg tw-font-bold tw-tracking-tight tw-text-[#07392b] sm:tw-text-xl"
+  >
+    <img
+      src="@/assets/cyclotron-mark.png"
+      alt=""
+      width="30"
+      height="30"
+      class="tw-shrink-0"
+    />
+    Cyclotron
+  </span>
 </template>
 
 <script>
-import { isPhone } from "@/utils"
-
 export default {
   name: "Logo",
-
-  props: {
-    type: {
-      type: "timeful" | "betterwhen2meet" | "aprilfools",
-      default: "timeful",
-    },
-  },
-
-  computed: {
-    isPhone() {
-      return isPhone(this.$vuetify)
-    },
-    alt() {
-      if (this.type === "betterwhen2meet") {
-        return "Betterwhen2meet Logo"
-      }
-
-      return "Timeful Logo"
-    },
-    src() {
-      switch (this.type) {
-        case "timeful":
-          return require("@/assets/timeful_logo_with_text.png")
-        case "betterwhen2meet":
-          return require("@/assets/april_fools_logo.png")
-        case "aprilfools":
-          return require("@/assets/april_fools_logo.png")
-      }
-    },
-    width() {
-      switch (this.type) {
-        case "timeful":
-          return this.isPhone ? 90 : 110
-        case "betterwhen2meet":
-          return this.isPhone ? 200 : 300
-        case "aprilfools":
-          return this.isPhone ? 200 : 300
-      }
-    },
-  },
 }
 </script>

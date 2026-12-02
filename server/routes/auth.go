@@ -399,7 +399,7 @@ func sendOtp(c *gin.Context) {
 
 	listmonk.SendEmailAddSubscriberIfNotExist(email, otpTemplateId, bson.M{
 		"code": code,
-	}, false, listmonk.EmailOptions{FromEmail: "Timeful <noreply@timeful.app>"})
+	}, false)
 
 	c.JSON(http.StatusOK, gin.H{})
 }

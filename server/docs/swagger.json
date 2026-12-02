@@ -1,8 +1,8 @@
 {
     "swagger": "2.0",
     "info": {
-        "description": "This is the API for Schej.it!",
-        "title": "Schej.it API",
+        "description": "Scheduling and campaign availability API.",
+        "title": "Cyclotron API",
         "contact": {},
         "version": "1.0"
     },

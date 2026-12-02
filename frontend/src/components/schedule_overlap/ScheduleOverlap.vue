@@ -3595,6 +3595,11 @@ export default {
 
       const eventId = this.event.shortId ?? this.event._id
 
+      const eventUrl = `${window.location.origin}/e/${eventId}`
+      const eventDetails = encodeURIComponent(
+        `\n\nThis event was scheduled with Cyclotron: ${eventUrl}`
+      )
+
       let url = ""
       if (googleCalendar) {
         // Format start and end date to be in the format required by gcal (remove -, :, and .000)
@@ -3604,16 +3609,11 @@ export default {
         // Construct Google Calendar event creation template url
         url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(
           this.event.name
-        )}&dates=${start}/${end}&details=${encodeURIComponent(
-          "\n\nThis event was scheduled with Timeful: https://timeful.app/e/"
-        )}${eventId}&ctz=${this.curTimezone.value}&add=${emailsString}`
+        )}&dates=${start}/${end}&details=${eventDetails}&ctz=${this.curTimezone.value}&add=${emailsString}`
       } else {
         url = `https://outlook.live.com/calendar/0/deeplink/compose?subject=${encodeURIComponent(
           this.event.name
-        )}&body=${encodeURIComponent(
-          "\n\nThis event was scheduled with Timeful: https://timeful.app/e/" +
-            eventId
-        )}&startdt=${startDate.toISOString()}&enddt=${endDate.toISOString()}&location=${encodeURIComponent(
+        )}&body=${eventDetails}&startdt=${startDate.toISOString()}&enddt=${endDate.toISOString()}&location=${encodeURIComponent(
           this.event.location || ""
         )}&path=/calendar/action/compose&timezone=${this.curTimezone.value}`
       }

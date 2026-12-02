@@ -113,8 +113,11 @@ func PrintHttpResponse(resp *http.Response) {
 	resp.Body = io.NopCloser(bytes.NewBuffer(body))
 }
 
-// Returns the correct base url, based on whether we're on dev or prod
+// Returns the public URL used in event and group links.
 func GetBaseUrl() string {
+	if appURL := strings.TrimRight(strings.TrimSpace(os.Getenv("APP_URL")), "/"); appURL != "" {
+		return appURL
+	}
 	var baseUrl string
 	if IsRelease() {
 		baseUrl = "https://timeful.app"

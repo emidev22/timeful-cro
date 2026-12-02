@@ -396,8 +396,8 @@ definitions:
 host: localhost:3002/api
 info:
   contact: {}
-  description: This is the API for Schej.it!
-  title: Schej.it API
+  description: Scheduling and campaign availability API.
+  title: Cyclotron API
   version: "1.0"
 paths:
   /analytics/change-email:

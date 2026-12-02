@@ -115,13 +115,11 @@
         </div>
         <div class="tw-flex tw-flex-col tw-gap-5 sm:tw-flex-row sm:tw-gap-28">
           <div class="tw-text-black">
-            Email us at
             <a
-              href="mailto:contact@timeful.app"
+              href="https://github.com/emidev22/cyclotron/issues"
               class="tw-text-black tw-underline"
-              >contact@timeful.app</a
+              >Ask a question or report an issue on GitHub</a
             >
-            with any questions!
           </div>
         </div>
       </div>
@@ -180,7 +178,7 @@ export default {
   name: "Settings",
 
   metaInfo: {
-    title: "Settings - Timeful",
+    title: "Settings - Cyclotron",
   },
 
   components: { CalendarAccounts },

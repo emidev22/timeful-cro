@@ -24,7 +24,7 @@
         class="tw-relative tw-m-auto tw-flex tw-h-full tw-max-w-6xl tw-items-center tw-justify-center tw-px-4"
       >
         <router-link :to="{ name: 'home' }">
-          <Logo type="timeful" />
+          <Logo />
         </router-link>
         <v-expand-x-transition>
           <span
@@ -66,13 +66,14 @@
     </div>
 
     <v-main>
-      <div class="tw-flex tw-h-screen tw-flex-col">
+      <div class="tw-flex tw-min-h-screen tw-flex-col">
         <div
           class="tw-relative tw-flex-1 tw-overscroll-auto"
           :class="routerViewClass"
         >
           <router-view v-if="loaded" :key="$route.fullPath" />
         </div>
+        <Footer v-if="loaded" />
       </div>
     </v-main>
   </v-app>
@@ -218,6 +219,7 @@ import { authTypes, calendarTypes, eventTypes } from "@/constants"
 import AutoSnackbar from "@/components/AutoSnackbar"
 import AuthUserMenu from "@/components/AuthUserMenu.vue"
 import SignInNotSupportedDialog from "@/components/SignInNotSupportedDialog.vue"
+import Footer from "@/components/Footer.vue"
 import Logo from "@/components/Logo.vue"
 import isWebview from "is-ua-webview"
 import NewDialog from "./components/NewDialog.vue"
@@ -237,6 +239,7 @@ export default {
     AuthUserMenu,
     SignInNotSupportedDialog,
     NewDialog,
+    Footer,
     Logo,
     SignInDialog,
   },
